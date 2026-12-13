@@ -35,10 +35,46 @@ def main():
             m = int(toks[p + 1])
         p += 2; q = p + 2 * m
         size = 2 * n + 1; two_n = 2 * n
-        g = [None] * size; units = []
+        pre = m >= 2 * n
+        g = [[] for _ in range(size)] if pre else [None] * size; units = []
         ua = units.append
         sparse = m * 4 < n
-        if sparse:
+        seg = vals[p:q] if 4 * m < 3 * n else None
+        s = set(seg) if seg is not None else ()
+        pure = {x for x in s if -x not in s} if s else ()
+        if pure and len(pure) * 2 > len(s):
+            cand = list({abs(x) for x in s if -x in s})
+            sparse = True
+            if pre:
+                for a, b in zip(seg[::2], seg[1::2]):
+                    if a in pure or b in pure or a + b == 0:
+                        continue
+                    if a == b:
+                        ua(n + a); g[n - a].append(n + a); continue
+                    g[n - a].append(n + b); g[n - b].append(n + a)
+            else:
+                for a, b in zip(seg[::2], seg[1::2]):
+                    if a in pure or b in pure or a + b == 0:
+                        continue
+                    if a == b:
+                        ua(n + a)
+                        u = n - a; lst = g[u]
+                        if lst is None:
+                            g[u] = [n + a]
+                        else:
+                            lst.append(n + a)
+                        continue
+                    u = n - a; lst = g[u]
+                    if lst is None:
+                        g[u] = [n + b]
+                    else:
+                        lst.append(n + b)
+                    u = n - b; lst = g[u]
+                    if lst is None:
+                        g[u] = [n + a]
+                    else:
+                        lst.append(n + a)
+        elif sparse:
             seen = [0] * (n + 1); cand = []
             for a, b in zip(vals[p:q:2], vals[p + 1:q:2]):
                 if a + b == 0:
@@ -63,24 +99,38 @@ def main():
                     lst.append(n + a)
         else:
             cand = None
-            for a, b in zip(vals[p:q:2], vals[p + 1:q:2]):
-                if a + b == 0:
-                    continue
-                if a == b:
-                    ua(n + a)
-                u = n - a; lst = g[u]
-                if lst is None:
-                    g[u] = [n + b]
-                else:
-                    lst.append(n + b)
-                u = n - b; lst = g[u]
-                if lst is None:
-                    g[u] = [n + a]
-                else:
-                    lst.append(n + a)
+            if pre:
+                for a, b in zip(vals[p:q:2], vals[p + 1:q:2]):
+                    if a + b == 0:
+                        continue
+                    if a == b:
+                        ua(n + a); g[n - a].append(n + a); continue
+                    g[n - a].append(n + b); g[n - b].append(n + a)
+            else:
+                for a, b in zip(vals[p:q:2], vals[p + 1:q:2]):
+                    if a + b == 0:
+                        continue
+                    if a == b:
+                        ua(n + a)
+                        u = n - a; lst = g[u]
+                        if lst is None:
+                            g[u] = [n + a]
+                        else:
+                            lst.append(n + a)
+                        continue
+                    u = n - a; lst = g[u]
+                    if lst is None:
+                        g[u] = [n + b]
+                    else:
+                        lst.append(n + b)
+                    u = n - b; lst = g[u]
+                    if lst is None:
+                        g[u] = [n + a]
+                    else:
+                        lst.append(n + a)
         p = q
         assigned = [0] * size; trail = []; work = 0
-        cap = 8 * m + 4096
+        cap = m + 256
         answer = None; aborted = False
         # unit clauses are forced literals: propagate all of them first
         if units:
@@ -107,9 +157,14 @@ def main():
                 if assigned[n + k] or assigned[n - k]:
                     continue
                 gp = g[n - k]; gq = g[n + k]
-                if gp is None and gq is None:
+                if not gq:
+                    if gp:
+                        assigned[n + k] = 1
                     continue
-                first = n + k if (len(gp) if gp else 0) >= (len(gq) if gq else 0) else n - k
+                if not gp:
+                    assigned[n - k] = 1
+                    continue
+                first = n + k if len(gp) >= len(gq) else n - k
                 for attempt in (first, two_n - first):
                     mark = len(trail); i = mark; trail.append(attempt); result = True
                     while i < len(trail):
